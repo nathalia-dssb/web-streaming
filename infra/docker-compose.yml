@@ -1,0 +1,56 @@
+services:
+  neko:
+    image: ghcr.io/m1k1o/neko/${NEKO_APP:-chromium}:latest
+    restart: unless-stopped
+    shm_size: 2gb
+    ports:
+      - "${WEBRTC_PORT:-59000}:${WEBRTC_PORT:-59000}/udp"
+      - "${WEBRTC_PORT:-59000}:${WEBRTC_PORT:-59000}/tcp"
+    environment:
+      NEKO_SERVER_BIND: "0.0.0.0:8080"
+      NEKO_SERVER_PROXY: "true"
+      NEKO_SERVER_CORS: "https://b.${DOMAIN}"
+      NEKO_DESKTOP_SCREEN: ${SCREEN:-1280x720@30}
+      NEKO_MEMBER_PROVIDER: multiuser
+      NEKO_MEMBER_MULTIUSER_USER_PASSWORD: ${NEKO_USER_SECRET:?Define NEKO_USER_SECRET en .env}
+      NEKO_MEMBER_MULTIUSER_ADMIN_PASSWORD: ${NEKO_ADMIN_SECRET:?Define NEKO_ADMIN_SECRET en .env}
+      NEKO_SESSION_IMPLICIT_HOSTING: "true"
+      NEKO_WEBRTC_UDPMUX: ${WEBRTC_PORT:-59000}
+      NEKO_WEBRTC_TCPMUX: ${WEBRTC_PORT:-59000}
+      NEKO_WEBRTC_ICELITE: "true"
+      NEKO_WEBRTC_NAT1TO1: ${PUBLIC_IP:?Define PUBLIC_IP en .env}
+    volumes:
+      - neko-profile:/home/neko/.config/chromium
+
+  chat:
+    build: ../server
+    restart: unless-stopped
+    environment:
+      OWNER_CODE: ${OWNER_CODE:?Define OWNER_CODE en .env}
+      GUEST_CODE: ${GUEST_CODE:?Define GUEST_CODE en .env}
+      NEKO_URL: http://neko:8080
+      NEKO_ORIGIN: https://b.${DOMAIN}
+      NEKO_USER_SECRET: ${NEKO_USER_SECRET}
+      NEKO_ADMIN_SECRET: ${NEKO_ADMIN_SECRET}
+    depends_on: [neko]
+
+  web:
+    build:
+      context: ..
+      dockerfile: infra/web.Dockerfile
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?Define DOMAIN en .env}
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [neko, chat]
+
+volumes:
+  neko-profile:
+  caddy-data:
+  caddy-config:

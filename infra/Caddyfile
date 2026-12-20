@@ -1,0 +1,22 @@
+{$DOMAIN} {
+	encode zstd gzip
+
+	handle /ws* {
+		reverse_proxy chat:8787
+	}
+
+	handle {
+		root * /srv/app
+		header /sw.js Cache-Control "no-cache"
+		try_files {path} {path}.html {path}/index.html /index.html
+		file_server
+	}
+}
+
+b.{$DOMAIN} {
+	header {
+		-X-Frame-Options
+		Content-Security-Policy "frame-ancestors https://{$DOMAIN}"
+	}
+	reverse_proxy neko:8080
+}
